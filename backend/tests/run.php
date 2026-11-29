@@ -59,10 +59,24 @@ $productId=json_decode($save->getContent(),true)['id'];
 check(DB::table('product_media')->where('id',$mediaId)->value('product_id')===$productId,'image linked to product');
 check(DB::table('variants')->where('product_id',$productId)->value('stock')===7,'new product stock persisted');
 $badUpload=req('POST','/staff/media',[],['image'=>Illuminate\Http\UploadedFile::fake()->create('payload.php',1,'application/x-php')]);check($badUpload->getStatusCode()===422,'executable upload rejected');
+// Draft images stay private: they are not on the storefront yet.
+check(str_contains((string)req('GET',$url)->headers->get('Cache-Control'),'no-store'),'draft product image is not cached');
 check(req('POST','/staff/products/'.$productId.'/toggle-publish')->getStatusCode()===200,'product publish succeeds');
 $public=json_decode(req('GET','/api/v1/products')->getContent(),true);$found=collect($public['products'])->firstWhere('id',$productId);
 check($found && $found['images']===[$url] && $found['price']===59900,'published catalog contains image and correct price');
 check(req('GET',$url)->getStatusCode()===200,'saved image is served');
+// Published product photos are cached by the browser (a refresh used to re-download
+// every photo); media ids are immutable, a new upload gets a new id.
+$publicImage=req('GET',$url);$cc=(string)$publicImage->headers->get('Cache-Control');
+check(str_contains($cc,'public') && str_contains($cc,'max-age=') && !str_contains($cc,'no-store'),'published product image is cacheable');
+// Cards ask for a thumbnail instead of the full upload.
+$thumb=req('GET',$url.'?w=480');
+check($thumb->getStatusCode()===200,'thumbnail is served');
+$thumbSize=getimagesize($thumb->getFile()->getPathname());
+check($thumbSize && $thumbSize[0]<=480,'thumbnail is at most 480px wide');
+check(filesize($thumb->getFile()->getPathname())<filesize(storage_path('app/product-media/'.$mediaId.'.webp')),'thumbnail is smaller than the original');
+check(req('GET',$url.'?w=9999')->getStatusCode()===200,'unknown width falls back to the original');
+foreach (glob(storage_path('app/product-media/'.$mediaId.'-*.webp')) as $variant) unlink($variant);
 unlink(storage_path('app/product-media/'.$mediaId.'.webp'));
 check(req('POST','/staff/dispatch-login',['email'=>'zeyadmahmoud159@gmail.com','password'=>'Correct-password-123!'])->getStatusCode()===200,'admin valid login');
 check(req('GET','/staff/settings')->getStatusCode()===200,'admin settings accessible');

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { ColorOption } from './product-options'
+import { mediaSrc, mediaSrcset } from './utils/media'
 
 const props = defineProps<{
   name: string
@@ -108,7 +109,15 @@ const frameLabel = (position: number) =>
         :aria-label="'تكبير ' + frameLabel(position)"
         @click="openAt(position)"
       >
-        <img :src="src" :alt="name + ' · ' + frameLabel(position)" :loading="position < 2 ? 'eager' : 'lazy'" />
+        <img
+          :src="mediaSrc(src, 960)"
+          :srcset="mediaSrcset(src) || undefined"
+          sizes="(min-width: 901px) 30vw, 100vw"
+          :alt="name + ' · ' + frameLabel(position)"
+          :loading="position < 2 ? 'eager' : 'lazy'"
+          :fetchpriority="position === 0 ? 'high' : undefined"
+          decoding="async"
+        />
       </button>
     </div>
 
@@ -127,9 +136,12 @@ const frameLabel = (position: number) =>
       >
         <img
           v-if="actualImages[index]"
-          :src="actualImages[index]"
+          :src="mediaSrc(actualImages[index], 960)"
+          :srcset="mediaSrcset(actualImages[index]) || undefined"
+          :sizes="detail ? '100vw' : '(max-width: 640px) 50vw, 25vw'"
           :alt="name + ' · ' + frameLabel(index)"
-          loading="lazy"
+          :loading="detail ? 'eager' : 'lazy'"
+          decoding="async"
           :style="{
             transformOrigin: zoomOrigin,
             transform: detail && isZooming ? 'scale(1.8)' : 'scale(1)',

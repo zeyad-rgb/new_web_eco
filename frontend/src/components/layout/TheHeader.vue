@@ -6,6 +6,7 @@ import { useLocaleStore } from '../../stores/locale'
 import { useCatalogStore } from '../../stores/catalog'
 import { useAuthStore } from '../../stores/auth'
 import SearchOverlay from '../navigation/SearchOverlay.vue'
+import { mediaSrc } from '../../utils/media'
 const cart = useCartStore()
 const locale = useLocaleStore()
 const catalog = useCatalogStore()
@@ -177,7 +178,7 @@ function closeMenu(event: KeyboardEvent) { if (event.key === 'Escape') { open.va
     <aside v-if="megaFeatured.length" class="mega-featured" :aria-label="en ? 'Featured' : 'مميز'">
      <router-link v-for="product in megaFeatured" :key="product.id" :to="'/product/' + product.id" class="mega-card">
       <span class="mega-card-media">
-       <img v-if="productImage(product)" :src="productImage(product)" :alt="locale.getProductName(product)" loading="lazy" />
+       <img v-if="productImage(product)" :src="mediaSrc(productImage(product))" :alt="locale.getProductName(product)" loading="lazy" decoding="async" />
        <span v-else :class="['photo', product.image]" aria-hidden="true"></span>
       </span>
       <span class="mega-card-name">{{ locale.getProductName(product) }}</span>

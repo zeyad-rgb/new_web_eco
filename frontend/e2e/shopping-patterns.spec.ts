@@ -128,6 +128,37 @@ test.describe('product photos', () => {
     expect(problems.console).toEqual([])
   })
 
+  test('product photos are cacheable and cards load thumbnails', async ({ page }) => {
+    // Refresh behaviour itself was verified in a normal Chrome (photos served from
+    // cache with 0 bytes on reload). Playwright's test browser does not reuse its
+    // HTTP cache between navigations here, so this test checks the headers that
+    // make caching happen, plus the thumbnail sizes, rather than the reload.
+    const product = await productWithTwoPhotos(page)
+    const media: { url: string; cacheControl: string; status: number }[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/media/')) media.push({ url: res.url(), cacheControl: res.headers()['cache-control'] || '', status: res.status() })
+    })
+
+    await page.goto('/shop')
+    await page.waitForLoadState('networkidle')
+    const card = page.locator('.product-card-adv', { hasText: product.name }).first()
+    await card.scrollIntoViewIfNeeded()
+    await expect(card.locator('.product-photo-main')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+
+    expect(media.length, 'card photos requested').toBeGreaterThan(0)
+    for (const m of media) {
+      // A ~300px card asks for the 480px copy, not the 1600px upload.
+      expect(m.url, 'card photo is a thumbnail').toMatch(/[?&]w=(480|960)/)
+      // Used to be "private, no-store": every refresh re-downloaded every photo.
+      expect(m.cacheControl, `cache header for ${m.url}`).toMatch(/public/)
+      expect(m.cacheControl).toMatch(/max-age=\d{6,}/)
+      expect(m.cacheControl).not.toMatch(/no-store/)
+    }
+    // No fade-in on cards: a cached photo must show at once, not animate in.
+    await expect(card).not.toHaveClass(/reveal-pending/)
+  })
+
   test('phones keep the single swipeable photo with position dots @responsive', async ({ page }) => {
     const product = await productWithTwoPhotos(page)
     await page.setViewportSize({ width: 390, height: 844 })

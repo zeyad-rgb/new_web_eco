@@ -518,7 +518,20 @@ Route::get('/media/{id}', static function (Request $request, string $id) {
     }
     $path = storage_path('app/product-media/'.$file->id.'.'.$file->extension);
     abort_unless(is_file($path), 404);
-    return response()->file($path, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+
+    // Cards and grids ask for ?w=480 instead of the full 1600px upload.
+    $width = (int) $request->query('w', 0);
+    if ($public && in_array($width, \App\Services\MediaVariants::WIDTHS, true)) {
+        $path = \App\Services\MediaVariants::variant($path, $width);
+    }
+
+    // Published photos are cached by the browser: a refresh used to re-download every
+    // product photo (and run PHP + 2 queries per photo). Media ids are immutable — a new
+    // upload always gets a new id — so a long lifetime is safe. Drafts stay private.
+    $cache = $public ? 'public, max-age=2592000, immutable' : 'private, no-store';
+    $response = response()->file($path, ['Cache-Control' => $cache, 'X-Content-Type-Options' => 'nosniff']);
+    $response->setAutoEtag();
+    return $response;
 })->whereUuid('id');
 
 

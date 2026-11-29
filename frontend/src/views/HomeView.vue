@@ -126,7 +126,6 @@ function categoryLink(slug: string) {
       <div class="hero-foot">
         <strong>{{ isEnglish ? 'EVERYDAY ESSENTIALS' : 'أساسيات يومية' }}</strong>
         <span>{{ isEnglish ? 'WINTER 26' : 'شتاء ٢٦' }}</span>
-        <strong>{{ isEnglish ? 'MADE IN EGYPT' : 'صنع في مصر' }}</strong>
       </div>
     </section>
 
@@ -166,7 +165,7 @@ function categoryLink(slug: string) {
           @click="scrollRail(-1)"
         ><span aria-hidden="true">{{ isEnglish ? '←' : '→' }}</span></button>
         <ul ref="rail" class="product-rail" @scroll.passive="updateRailArrows">
-          <li v-for="product in latest" :key="product.id" class="rail-item"><ProductCard :product="product" /></li>
+          <li v-for="(product, index) in latest" :key="product.id" class="rail-item"><ProductCard :product="product" :eager="index < 4" /></li>
         </ul>
         <button
           v-show="canScrollForward"
