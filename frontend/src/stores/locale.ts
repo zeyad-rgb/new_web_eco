@@ -666,10 +666,27 @@ export const useLocaleStore = defineStore('locale', () => {
         'women-accessories': 'Accessories',
         sneakers: 'Sneakers',
         caps: 'Caps',
+        running: 'Running Shoes',
       }
-      return map[category.slug] || category.name
+      // Department sub-categories share leaf names: 'men-caps' and 'women-caps'
+      // are both 'Caps'. Strip the department prefix before giving up, so a new
+      // sub-category does not show its Arabic name in the English menu.
+      const leaf = category.slug.replace(/^(men|women|kids)-/, '')
+      return map[category.slug] || map[leaf] || category.name
     }
     return category.name
+  }
+
+  /** Seeded collections have English names; staff-created ones show as entered. */
+  function getCollectionName(collection: { name: string; slug: string }): string {
+    if (locale.value !== 'en') return collection.name
+    const map: Record<string, string> = {
+      latest: 'New Arrivals',
+      everyday: 'Everyday Essentials',
+      training: 'Training',
+      winter: 'Winter Collection',
+    }
+    return map[collection.slug] || collection.name
   }
 
   return {
@@ -681,6 +698,7 @@ export const useLocaleStore = defineStore('locale', () => {
     t,
     getProductName,
     getCategoryName,
+    getCollectionName,
     getFitName,
   }
 })
