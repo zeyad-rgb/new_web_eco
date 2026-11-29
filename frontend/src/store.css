@@ -1,3 +1,16 @@
+/* ---- Streetwear palette ------------------------------------------------
+   Bone paper instead of pure white, ink that is not quite black, and one
+   washed clay accent used sparingly. Boxy type, wide tracking, square
+   corners: the look of a drop lookbook rather than a gym poster. */
+:root {
+  --street-paper: #f4f1ea;
+  --street-ink: #16161a;
+  --street-ink-soft: #5c5c63;
+  --street-line: #ddd9d0;
+  --street-stage: #e9e5dc;
+  --street-clay: #b4502b;
+}
+
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f6f5f0;color:#191c17;font-family:Tahoma,Arial,sans-serif}a{color:inherit;text-decoration:none}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:2px solid #668300;outline-offset:3px}
 .notice{background:#d6fa68;text-align:center;padding:.5rem;font-size:.8rem}.nav,footer{padding:1rem clamp(1rem,5vw,5rem);display:flex;justify-content:space-between;align-items:center;gap:1rem;background:#faf9f4}.brand{font:900 clamp(1.2rem,3vw,2rem)/1 Arial;letter-spacing:-.08em;white-space:nowrap}.brand span{color:#637d19}.nav nav{display:flex;gap:1.2rem;font-size:.85rem}.bag,.drawer-head button,.options button,form button{background:white;border:1px solid #d1d4c9;padding:.6rem .85rem}.bag b{margin-inline-start:.4rem}
 .hero{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(370px,54vw,680px);background:#1e221c;color:#fff;display:flex;align-items:center}.hero-photo{position:absolute;inset:0 0 0 auto;width:100%;z-index:-2;background:linear-gradient(135deg,#343b31,#171b16)}.hero-photo::before{content:'';position:absolute;inset:0 0 0 auto;width:74%;background:var(--campaign,url('/campaign.jpg')) left top/200% 200% no-repeat}.hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(270deg,#171b16d9,transparent 75%)}.hero-copy{padding:3rem clamp(1.25rem,8vw,8rem)}.hero-copy p{font:bold .8rem Arial;letter-spacing:.22em;color:#d6fa68}.hero h1{font-size:clamp(4rem,11vw,9rem);letter-spacing:-.06em;line-height:.92;margin:.6rem 0 1.8rem}.primary{display:inline-block;background:#d6fa68;color:#161a12;border:0;padding:.9rem 1.3rem;font-weight:bold}
@@ -21,9 +34,57 @@ body.ltr-english {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   letter-spacing: -0.01em;
 }
+/* Arabic script must come from a font that has it. Setting the family only on
+   <body> was not enough: components declare their own font-family and the
+   Latin faces have no Arabic glyphs, so the browser fell back to a default and
+   the text looked misshapen. Apply it to everything, with Inter kept after it
+   for the Latin fragments (prices, sizes, SKUs). */
+html[lang="ar"] body,
+html[lang="ar"] body *,
+body.rtl-arabic,
+body.rtl-arabic * {
+  font-family: 'IBM Plex Sans Arabic', 'Inter', Tahoma, Arial, sans-serif;
+}
+
 html[lang="ar"] body,
 body.rtl-arabic {
-  font-family: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
+  /* Arabic needs a touch more size and line height than Latin at the same
+     nominal px, or it reads cramped. */
+  font-size: 1.04em;
+  line-height: 1.75;
+  letter-spacing: 0;
+}
+
+/* Latin display styling that does not apply to Arabic script.
+   UPPERCASE has no effect in Arabic but still triggers the tighter tracking
+   and squashed line heights those headings were given, which is what made
+   the page hard to read after switching language. */
+html[lang="ar"] :is(h1, h2, h3, h4, .product-title, .hero-copy h1, .heading h1,
+                    .section-title h2, .collection-intro h2, .collection-card span,
+                    .category-strip a, .filter-toggle, .add-to-bag-btn, .hero-cta,
+                    .hero-kicker, .hero-foot, .label, .accordion-trigger) {
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.4;
+  word-spacing: 0.04em;
+}
+
+/* Small UI text in Arabic needs a floor: 11-12px Latin is readable, the same
+   size in Arabic is not. */
+html[lang="ar"] :is(.product-card-adv .product-title, .product-fit, .product-price, .hero-kicker,
+                    .hero-foot, .collection-card span, .heading span,
+                    .listing-path, .chips-title) {
+  font-size: max(0.82rem, 1em);
+}
+
+/* Big display type can stay tight-ish, but never negative. */
+html[lang="ar"] :is(.hero-copy h1, .heading h1, .story-banner h2) {
+  line-height: 1.22;
+}
+
+/* Latin fragments inside Arabic pages (prices, SKUs, sizes) keep their own font. */
+html[lang="ar"] :is([dir="ltr"], .product-price, .detail-price, code) {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 .notice{background:#161813;color:#f4f5ef;letter-spacing:.015em}
 .nav{min-height:4.7rem;background:#fafaf8}
@@ -778,7 +839,7 @@ img[loading=lazy].loaded, img:not([loading=lazy]) { opacity: 1; }
 @media(max-width:760px){.admin-shell{grid-template-columns:1fr}.admin-sidebar{position:relative;height:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem;padding:.7rem}.admin-brand{grid-column:1/-1;padding-bottom:.6rem}.sidebar-label{grid-column:1/-1;padding:.55rem}.admin-sidebar>a:not(.admin-brand),.sidebar-bottom>a,.sidebar-bottom button{padding:.55rem;font-size:.78rem}.sidebar-bottom{grid-column:1/-1;display:flex;margin-top:.4rem}.workspace-topbar{height:48px;padding:0 1rem}}
 [data-theme="dark"] .admin-shell{background:#0a0a0a;color:#f5f5f5}[data-theme="dark"] .workspace-topbar,[data-theme="dark"] .admin-empty,[data-theme="dark"] .settings-label textarea{background:#161616;color:#f5f5f5;border-color:#303030}[data-theme="dark"] .admin-empty p{color:#b5b5b5}
 /* Al Capitano storefront foundation */
-html body{padding-bottom:0;background:#fff;--lime:#ddd;--paper:#fff;--ink:#111}
+html body{padding-bottom:0;background:var(--street-paper);--lime:#ddd;--paper:var(--street-paper);--ink:var(--street-ink)}
 .cap-header~main{min-height:65vh}#app>.cap-footer{margin-top:0}
 .cap-home .product-card{border:0;background:white}.cap-home .product-info{padding:12px 0}.cap-home .product-card .photo{border:0}.cap-home .product-info .outline{border-color:#111;background:white;color:#111}
 .reveal-pending{opacity:0;transform:translateY(22px)}

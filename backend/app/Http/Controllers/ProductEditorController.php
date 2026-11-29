@@ -69,6 +69,10 @@ final class ProductEditorController
             'categoryId' => ['required', Rule::exists('categories', 'slug')],
             'price' => ['required', 'integer', 'between:1,100000000'],
             'published' => ['required', 'boolean'],
+            'label' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'fit' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'collections' => ['sometimes', 'array', 'list', 'max:20'],
+            'collections.*' => ['required', 'string', 'distinct', Rule::exists('collections', 'slug')],
             'colorOptions' => ['required', 'array', 'list', 'min:1', 'max:100'],
             'colorOptions.*' => ['required', 'array:id,name,hex,images'],
             'colorOptions.*.id' => ['required', 'uuid', 'distinct'],
@@ -120,22 +124,61 @@ final class ProductEditorController
                     ...$details, 'id' => $id, 'name' => $data['name'], 'description' => $data['description'] ?? '',
                     'price' => $data['price'], 'colorOptions' => $colors->values()->all(), 'sizeOptions' => $data['sizeOptions'],
                     'images' => $colors->flatMap(fn ($color) => $color['images'])->values()->all(),
-                    'label' => $details['label'] ?? '', 'image' => $details['image'] ?? '', 'fit' => $details['fit'] ?? '',
+                    'label' => array_key_exists('label', $data) ? trim((string) $data['label']) : ($details['label'] ?? ''),
+                    'fit' => array_key_exists('fit', $data) ? trim((string) $data['fit']) : ($details['fit'] ?? ''),
+                    'image' => $details['image'] ?? '',
                 ], JSON_THROW_ON_ERROR),
             ]);
             $kept = [];
+            $adjustments = [];
             foreach ($data['variants'] as $variant) {
                 $color = $colors->get($variant['colorId']);
                 $prior = $old->first(fn ($row) =>
                     $row->size === $variant['size'] && ($row->color_key === $color['id'] || ($row->color_key === null && $row->color === $color['name'])));
                 $sku = $prior?->sku ?? (string) Str::uuid();
                 $kept[] = $sku;
+                // A manual stock change is a real inventory movement: without it stock
+                // cannot be reconciled against sales (EC-02).
+                $delta = (int) $variant['stock'] - (int) ($prior->stock ?? 0);
+                if ($delta !== 0) $adjustments[] = ['sku' => $sku, 'quantity' => $delta];
                 DB::table('variants')->updateOrInsert(['sku' => $sku], [
                     'product_id' => $id, 'color' => $color['name'], 'color_key' => $color['id'],
                     'size' => $variant['size'], 'stock' => $variant['stock'],
                 ]);
             }
+            $removed = $old->pluck('sku')->diff($kept);
+            if ($removed->isNotEmpty()) {
+                $sold = DB::table('inventory_movements')->whereIn('sku', $removed)
+                    ->whereIn('reason', ['sale', 'restore'])->pluck('sku')->unique();
+                abort_if($sold->isNotEmpty(), 409, 'لا يمكن حذف مقاس أو لون له طلبات سابقة. اضبط الكمية على صفر بدلاً من حذفه.');
+            }
             DB::table('variants')->where('product_id', $id)->whereNotIn('sku', $kept)->delete();
+            foreach ($adjustments as $movement) {
+                DB::table('inventory_movements')->insert([
+                    'sku' => $movement['sku'], 'order_id' => null, 'quantity' => $movement['quantity'],
+                    'reason' => 'adjustment', 'actor_email' => $email, 'created_at' => now(),
+                ]);
+            }
+            $oldPrice = $details['price'] ?? null;
+            DB::table('audit_events')->insert([
+                'actor_email' => $email,
+                'event' => $existing ? 'product.updated' : 'product.created',
+                'subject_type' => 'product', 'subject_id' => $id,
+                'metadata' => json_encode([
+                    'name' => $data['name'],
+                    'price' => ['old' => $oldPrice, 'new' => $data['price']],
+                    'published' => $data['published'],
+                    'stock_delta' => array_sum(array_column($adjustments, 'quantity')),
+                    'variants_changed' => count($adjustments),
+                ], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(), 'created_at' => now(),
+            ]);
+            if (array_key_exists('collections', $data)) {
+                DB::table('collection_product')->where('product_id', $id)->whereNotIn('collection_slug', $data['collections'] ?: [''])->delete();
+                foreach ($data['collections'] as $slug) {
+                    DB::table('collection_product')->insertOrIgnore(['collection_slug' => $slug, 'product_id' => $id]);
+                }
+            }
             DB::table('product_media')->where('product_id', $id)->whereNotIn('id', $mediaIds)->update(['product_id' => null, 'owner' => $email]);
             DB::table('product_media')->whereIn('id', $mediaIds)->update(['product_id' => $id]);
         }, 3);

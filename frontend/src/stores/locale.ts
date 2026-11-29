@@ -254,7 +254,7 @@ export const translations = {
     'auth.login_title': 'Welcome Back',
     'auth.login_subtitle': 'Sign in to access your orders and member rewards.',
     'auth.register_title': 'Create an Account',
-    'auth.register_subtitle': 'Join Studio Active club for exclusive perks, 100 welcome points & 10% off.',
+    'auth.register_subtitle': 'Create an account to save your details and follow your orders.',
     'auth.email': 'Email Address *',
     'auth.password': 'Password *',
     'auth.confirm_password': 'Confirm Password *',
@@ -538,7 +538,7 @@ export const translations = {
     'auth.login_title': 'تسجيل الدخول',
     'auth.login_subtitle': 'أدخل بياناتك للوصول إلى حسابك ومتابعة طلباتك.',
     'auth.register_title': 'إنشاء حساب جديد',
-    'auth.register_subtitle': 'انضم إلى نادي Studio Active واحصل على ١٠٠ نقطة وخصم ١٠٪.',
+    'auth.register_subtitle': 'أنشئ حساباً لحفظ بياناتك ومتابعة طلباتك.',
     'auth.email': 'البريد الإلكتروني *',
     'auth.password': 'كلمة المرور *',
     'auth.confirm_password': 'تأكيد كلمة المرور *',
@@ -634,6 +634,19 @@ export const useLocaleStore = defineStore('locale', () => {
     return product.name
   }
 
+  /** Fit values are stored in English ('Regular', 'Oversized'); show them in the page language. */
+  function getFitName(fit: string | undefined | null): string {
+    if (!fit) return ''
+    if (locale.value === 'en') return fit
+    const map: Record<string, string> = {
+      slim: 'قصة ضيقة',
+      regular: 'قصة عادية',
+      relaxed: 'قصة مريحة',
+      oversized: 'قصة واسعة',
+    }
+    return map[fit.trim().toLowerCase()] ?? fit
+  }
+
   function getCategoryName(category: { name: string; slug: string }): string {
     if (locale.value === 'en') {
       const map: Record<string, string> = {
@@ -653,10 +666,27 @@ export const useLocaleStore = defineStore('locale', () => {
         'women-accessories': 'Accessories',
         sneakers: 'Sneakers',
         caps: 'Caps',
+        running: 'Running Shoes',
       }
-      return map[category.slug] || category.name
+      // Department sub-categories share leaf names: 'men-caps' and 'women-caps'
+      // are both 'Caps'. Strip the department prefix before giving up, so a new
+      // sub-category does not show its Arabic name in the English menu.
+      const leaf = category.slug.replace(/^(men|women|kids)-/, '')
+      return map[category.slug] || map[leaf] || category.name
     }
     return category.name
+  }
+
+  /** Seeded collections have English names; staff-created ones show as entered. */
+  function getCollectionName(collection: { name: string; slug: string }): string {
+    if (locale.value !== 'en') return collection.name
+    const map: Record<string, string> = {
+      latest: 'New Arrivals',
+      everyday: 'Everyday Essentials',
+      training: 'Training',
+      winter: 'Winter Collection',
+    }
+    return map[collection.slug] || collection.name
   }
 
   return {
@@ -668,5 +698,7 @@ export const useLocaleStore = defineStore('locale', () => {
     t,
     getProductName,
     getCategoryName,
+    getCollectionName,
+    getFitName,
   }
 })

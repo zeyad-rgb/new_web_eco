@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { ColorOption } from './product-options'
+import { mediaSrc, mediaSrcset } from './utils/media'
 
 const props = defineProps<{
   name: string
@@ -80,6 +81,14 @@ watch(
   }
 )
 
+/** Desktop product page: every photo at once in a grid; the stage is for phones. */
+const showGrid = computed(() => props.detail && actualImages.value.length > 1)
+
+function openAt(position: number) {
+  index.value = position
+  zoomDialog.value?.showModal()
+}
+
 const frameLabel = (position: number) =>
   actualImages.value.length
     ? 'صورة ' + (position + 1)
@@ -89,7 +98,29 @@ const frameLabel = (position: number) =>
 </script>
 
 <template>
-  <div class="card-gallery" :class="{ 'card-gallery-detail': detail }">
+  <div class="card-gallery" :class="{ 'card-gallery-detail': detail, 'has-grid': showGrid }">
+    <!-- Desktop: all photos in a grid, so shoppers see every angle without swiping. -->
+    <div v-if="showGrid" class="gallery-grid">
+      <button
+        v-for="(src, position) in actualImages"
+        :key="src"
+        type="button"
+        class="gallery-grid-item"
+        :aria-label="'تكبير ' + frameLabel(position)"
+        @click="openAt(position)"
+      >
+        <img
+          :src="mediaSrc(src, 960)"
+          :srcset="mediaSrcset(src) || undefined"
+          sizes="(min-width: 901px) 30vw, 100vw"
+          :alt="name + ' · ' + frameLabel(position)"
+          :loading="position < 2 ? 'eager' : 'lazy'"
+          :fetchpriority="position === 0 ? 'high' : undefined"
+          decoding="async"
+        />
+      </button>
+    </div>
+
     <div class="gallery-stage">
       <component
         :is="'button'"
@@ -105,9 +136,12 @@ const frameLabel = (position: number) =>
       >
         <img
           v-if="actualImages[index]"
-          :src="actualImages[index]"
+          :src="mediaSrc(actualImages[index], 960)"
+          :srcset="mediaSrcset(actualImages[index]) || undefined"
+          :sizes="detail ? '100vw' : '(max-width: 640px) 50vw, 25vw'"
           :alt="name + ' · ' + frameLabel(index)"
-          loading="lazy"
+          :loading="detail ? 'eager' : 'lazy'"
+          decoding="async"
           :style="{
             transformOrigin: zoomOrigin,
             transform: detail && isZooming ? 'scale(1.8)' : 'scale(1)',
@@ -121,6 +155,10 @@ const frameLabel = (position: number) =>
         ></span>
         <span v-else class="gallery-placeholder">الصورة غير متاحة</span>
       </component>
+
+      <div v-if="detail && count > 1" class="gallery-dots" aria-hidden="true">
+        <span v-for="position in count" :key="position" :class="{ active: position - 1 === index }"></span>
+      </div>
 
       <button
         v-if="!detail"
@@ -198,6 +236,21 @@ const frameLabel = (position: number) =>
 </template>
 
 <style scoped>
+/* Desktop grid of every product photo; the single-photo stage stays for phones. */
+.gallery-grid{display:none}
+.card-gallery-detail .gallery-stage{position:relative}
+@media (min-width:901px){
+  .has-grid .gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .has-grid .gallery-stage{display:none}
+}
+.gallery-grid-item{display:block;padding:0;border:0;background:var(--street-stage,#e9e5dc);aspect-ratio:4/5;overflow:hidden;cursor:zoom-in}
+.gallery-grid-item img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s ease}
+.gallery-grid-item:hover img{transform:scale(1.03)}
+.gallery-grid-item:focus-visible{outline:2px solid var(--street-ink,#16161a);outline-offset:-2px}
+.gallery-dots{position:absolute;inset-inline:0;bottom:12px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.gallery-dots span{width:7px;height:7px;border-radius:50%;background:#ffffff8c;box-shadow:0 0 0 1px #0002}
+.gallery-dots span.active{background:#fff;width:18px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){.gallery-grid-item img{transition:none}}
 .zoom-enabled {
   cursor: zoom-in;
   overflow: hidden;

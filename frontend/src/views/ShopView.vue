@@ -410,13 +410,18 @@ const visible = computed(() => {
     </div>
     <div v-else class="grid">
       <ProductCard
-        v-for="product in visible"
+        v-for="(product, index) in visible"
         :key="product.id"
         :product="product"
+        :eager="index < 4"
       />
     </div>
   </section>
 </template>
+
+<!-- Listing layout and type; unscoped so it can reach the shared card and
+     .photo rules that live in store.css and ProductCard.vue. -->
+<style src="../styles/storefront-shop.css"></style>
 
 <style scoped>
 .active-chips-bar {

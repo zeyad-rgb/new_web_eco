@@ -26,6 +26,11 @@ Route::prefix('staff')->group(function (): void {
     $authorize = static function (Request $request) use ($staff): void {
         abort_unless(in_array($staff($request)?->role, ['admin', 'catalog_manager'], true), 403);
     };
+    // Admin-only gate. Reads the role from the database on every request (via $staff),
+    // never from the session, so demoting or deactivating an admin takes effect immediately.
+    $authorizeAdmin = static function (Request $request) use ($staff): void {
+        abort_unless($staff($request)?->role === 'admin', 403);
+    };
 
     $logAudit = static function (string $actorEmail, string $event, ?string $subjectType = null, ?string $subjectId = null, array $metadata = [], ?string $ip = null): void {
         unset($metadata['password'], $metadata['password_hash'], $metadata['token'], $metadata['csrf']);
@@ -52,7 +57,7 @@ Route::prefix('staff')->group(function (): void {
         $user = DB::table('catalog_staff')->where('email', $email)->where('active', true)->first();
         $fallback = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
         $valid = strlen($data['password']) <= 72 && password_verify($data['password'], $user?->password_hash ?? $fallback);
-        abort_unless($valid && $user, 422, 'بيانات الدخول غير صحيحة.');
+        abort_unless($valid && $user, 422, App\Http\Controllers\CustomerAuthController::LOGIN_FAILED);
 
         $request->session()->regenerate();
         $request->session()->forget('customer_id');
@@ -66,7 +71,7 @@ Route::prefix('staff')->group(function (): void {
         if (!$user) return app(App\Http\Controllers\CustomerAuthController::class)->login($request);
         $fallback = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
         $valid = strlen($data['password']) <= 72 && password_verify($data['password'], $user?->password_hash ?? $fallback);
-        abort_unless($valid && $user, 422, 'بيانات الدخول غير صحيحة.');
+        abort_unless($valid && $user, 422, App\Http\Controllers\CustomerAuthController::LOGIN_FAILED);
 
         $request->session()->regenerate();
         $request->session()->put('catalog_staff', ['email' => $user->email, 'role' => $user->role, 'verified_password' => true, 'version' => hash('sha256', $user->password_hash)]);
@@ -107,6 +112,8 @@ Route::prefix('staff')->group(function (): void {
         );
         $categories = DB::table('categories')->orderBy('name')->get();
         $productTypes = DB::table('product_types')->orderBy('name')->get();
+        $collections = DB::table('collections')->orderBy('name')->get();
+        $bundleMemberships = DB::table('collection_product')->get()->groupBy('product_id');
 
         $ordersRaw = $currentStaff?->role === 'admin' ? DB::table('orders')->orderByDesc('created_at')->limit(50)->get() : collect();
         $orders = $ordersRaw->map(static function ($order): array {
@@ -128,7 +135,7 @@ Route::prefix('staff')->group(function (): void {
             ];
         });
 
-        $whatsappQueue = $currentStaff?->role === 'admin' ? DB::table('whatsapp_queue')->orderByDesc('id')->limit(30)->get() : collect();
+        $whatsappQueue = $currentStaff?->role === 'admin' ? \App\Services\WhatsAppQueue::latest(30) : collect();
         $settings = collect(); // Settings are loaded exclusively through the admin-only endpoint.
 
         return response()->json([
@@ -139,7 +146,8 @@ Route::prefix('staff')->group(function (): void {
             ],
             'catalog' => [
                 'categories' => $categories,
-                'products' => $products,
+                'products' => $products->map(fn (array $item) => [...$item, 'collections' => $bundleMemberships->get($item['id'], collect())->pluck('collection_slug')->values()]),
+                'collections' => $collections,
                 'productTypes' => $productTypes,
             ],
             'analytics' => $currentStaff?->role === 'admin' ? ['revenue'=>(int)DB::table('orders')->where('status','delivered')->sum('total'),'processing'=>(int)DB::table('orders')->where('status','processing')->count(),'orders'=>(int)DB::table('orders')->count()] : null,
@@ -152,21 +160,32 @@ Route::prefix('staff')->group(function (): void {
     Route::get('/catalog', static function (Request $request) use ($authorize) {
         $authorize($request);
         $variants = DB::table('variants')->get()->groupBy('product_id');
+        $memberships = DB::table('collection_product')->get()->groupBy('product_id');
         $products = DB::table('catalog_products')->whereNotNull('details')->orderBy('id')->get()->map(
             fn ($item) => [
                 ...json_decode($item->details, true, flags: JSON_THROW_ON_ERROR), 'id' => $item->id,
                 'categoryId' => $item->category_slug, 'published' => (bool) $item->published,
+                'collections' => $memberships->get($item->id, collect())->pluck('collection_slug')->values(),
                 'variants' => $variants->get($item->id, collect())->map(fn ($row) => [...(array) $row, 'colorId' => $row->color_key])->values(),
             ]
         );
-        return response()->json(['categories' => DB::table('categories')->orderBy('name')->get(), 'products' => $products, 'productTypes' => DB::table('product_types')->orderBy('name')->get()])
+        return response()->json(['categories' => DB::table('categories')->orderBy('name')->get(), 'products' => $products, 'collections' => DB::table('collections')->orderBy('name')->get(), 'productTypes' => DB::table('product_types')->orderBy('name')->get()])
             ->header('Cache-Control', 'no-store');
     });
-    Route::get('/orders', static function (Request $request) use ($authorize) {
-        $authorize($request);
-        abort_unless($request->session()->get('catalog_staff.role') === 'admin', 403);
+    Route::get('/orders', static function (Request $request) use ($authorizeAdmin) {
+        $authorizeAdmin($request);
         $page=max(1,(int)$request->query('page',1));
-        $orders = DB::table('orders')->orderByDesc('created_at')->orderByDesc('id')->offset(($page-1)*50)->limit(50)->get();
+        // Server-side filters so staff can find orders beyond the first page. Customer name/phone
+        // are encrypted, so free-text search is limited to the order id prefix.
+        $query = DB::table('orders');
+        $status = (string) $request->query('status', '');
+        if (in_array($status, ['processing', 'shipped', 'delivered', 'cancelled', 'returned'], true)) {
+            $status === 'processing' ? $query->where(fn ($q) => $q->where('status', 'processing')->orWhereNull('status')) : $query->where('status', $status);
+        }
+        $q = strtolower(preg_replace('/[^0-9a-fA-F-]/', '', (string) $request->query('q', '')));
+        if ($q !== '') $query->where('id', 'like', $q.'%');
+        $total = (clone $query)->count();
+        $orders = $query->orderByDesc('created_at')->orderByDesc('id')->offset(($page-1)*50)->limit(50)->get();
         return response()->json($orders->map(static function ($order): array {
             $lines = json_decode($order->lines, true) ?: [];
             $customer = [];
@@ -186,7 +205,7 @@ Route::prefix('staff')->group(function (): void {
                 'items_count' => array_sum(array_column($lines, 'quantity')),
                 'lines' => $lines,
             ];
-        }))->header('Cache-Control', 'no-store')->header('X-Total-Count',(string)DB::table('orders')->count());
+        }))->header('Cache-Control', 'no-store')->header('X-Total-Count',(string)$total);
     });
 
     Route::put('/orders/{id}/status', static function (Request $request, string $id) use ($authorize, $staff, $logAudit) {
@@ -201,9 +220,8 @@ Route::prefix('staff')->group(function (): void {
         return response()->json(['saved' => true, 'status' => $data['status']]);
     });
 
-    Route::get('/customers', static function (Request $request) use ($authorize) {
-        $authorize($request);
-        abort_unless($request->session()->get('catalog_staff.role') === 'admin', 403);
+    Route::get('/customers', static function (Request $request) use ($authorizeAdmin) {
+        $authorizeAdmin($request);
         $page = max(1, (int) $request->query('page', 1));
         $res = \App\Services\CustomerDirectory::paginate($page, 50);
         return response()->json($res['data'])
@@ -237,6 +255,14 @@ Route::prefix('staff')->group(function (): void {
         $authorize($request);
         $currentStaff = $staff($request);
         abort_unless($currentStaff && $currentStaff->role === 'admin', 403, 'حذف المنتجات مقصور على مسؤول النظام.');
+        // A product with sales history keeps its variants: deleting them would make old
+        // orders impossible to cancel or return (stock restore needs the SKU). Unpublish instead.
+        // Only real sales block deletion; manual adjustments (EC-02) are not sales history.
+        $sold = DB::table('inventory_movements')
+            ->whereIn('sku', DB::table('variants')->where('product_id', $id)->select('sku'))
+            ->whereIn('reason', ['sale', 'restore'])
+            ->exists();
+        abort_if($sold, 409, 'هذا المنتج له طلبات سابقة ولا يمكن حذفه. حوّله إلى مسودة لإخفائه من المتجر.');
 
         DB::transaction(static function () use ($id, $currentStaff, $request, $logAudit): void {
             DB::table('variants')->where('product_id', $id)->delete();
@@ -312,11 +338,10 @@ Route::prefix('staff')->group(function (): void {
     });
 
     // ── WhatsApp Queue endpoints ─────────────────────────────────────
-    Route::get('/whatsapp-queue', static function (Request $request) use ($authorize) {
-        $authorize($request);
-        abort_unless($request->session()->get('catalog_staff.role') === 'admin', 403);
+    Route::get('/whatsapp-queue', static function (Request $request) use ($authorizeAdmin) {
+        $authorizeAdmin($request);
         return response()->json(
-            DB::table('whatsapp_queue')->orderByDesc('id')->limit(50)->get()
+            \App\Services\WhatsAppQueue::latest(50)
         )->header('Cache-Control', 'no-store');
     });
 
@@ -364,7 +389,7 @@ Route::prefix('staff')->group(function (): void {
         $sendLink = \App\Services\WhatsAppService::getAdminSendLink($phone, $message);
 
         // Add to queue
-        DB::table('whatsapp_queue')->insert([
+        \App\Services\WhatsAppQueue::insert([
             'order_id'       => $data['order_id'],
             'customer_phone' => \App\Services\WhatsAppService::formatPhoneNumber($phone),
             'customer_name'  => $name,
@@ -493,11 +518,25 @@ Route::get('/media/{id}', static function (Request $request, string $id) {
     }
     $path = storage_path('app/product-media/'.$file->id.'.'.$file->extension);
     abort_unless(is_file($path), 404);
-    return response()->file($path, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+
+    // Cards and grids ask for ?w=480 instead of the full 1600px upload.
+    $width = (int) $request->query('w', 0);
+    if ($public && in_array($width, \App\Services\MediaVariants::WIDTHS, true)) {
+        $path = \App\Services\MediaVariants::variant($path, $width);
+    }
+
+    // Published photos are cached by the browser: a refresh used to re-download every
+    // product photo (and run PHP + 2 queries per photo). Media ids are immutable — a new
+    // upload always gets a new id — so a long lifetime is safe. Drafts stay private.
+    $cache = $public ? 'public, max-age=2592000, immutable' : 'private, no-store';
+    $response = response()->file($path, ['Cache-Control' => $cache, 'X-Content-Type-Options' => 'nosniff']);
+    $response->setAutoEtag();
+    return $response;
 })->whereUuid('id');
 
 
 Route::get('/customer/session',[App\Http\Controllers\CustomerAuthController::class,'session'])->middleware('throttle:session');
+Route::get('/customer/orders',[App\Http\Controllers\CustomerAuthController::class,'orders'])->middleware('throttle:session');
 Route::post('/customer/register',[App\Http\Controllers\CustomerAuthController::class,'register'])->middleware('throttle:auth');
 
 Route::post('/customer/login',[App\Http\Controllers\CustomerAuthController::class,'login'])->middleware('throttle:auth');

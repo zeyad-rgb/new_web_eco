@@ -15,20 +15,27 @@ export const useCatalogStore = defineStore('catalog', () => {
   const productTypes = ref<ProductType[]>([])
   const collections = ref<Group[]>([])
   const shipping = ref(8500)
-  const shippingSettings = ref<any>({ fee: 8500, free_threshold: 80000, currency: 'EGP', estimated_days: '2-4 أيام عمل' })
-  const storefrontSettings = ref<any>({ announcement_text: 'Free shipping over 4000 EGP', visit_label: 'Visit Us', location_url: '' })
+  // Neutral defaults until /api/v1/products answers: no free-shipping promise is shown
+  // before the real store setting is known (free_threshold 0 hides it).
+  const shippingSettings = ref<any>({ fee: 8500, free_threshold: 0, currency: 'EGP', estimated_days: '2-4 أيام عمل' })
+  const storefrontSettings = ref<any>({ announcement_text: '', visit_label: 'Visit Us', location_url: '' })
   const whatsappSettings = ref<any>({ enabled: true, support_phone: '01000000000', welcome_message: 'Hello, I would like to ask about your products.' })
+  // Only cash on delivery is accepted until a gateway exists; the API is the source
+  // of truth so the checkout never offers a method the order endpoint rejects (EC-01).
+  const paymentMethods = ref<Record<string, boolean>>({ cash_on_delivery: true, card: false, instapay: false, vodafone_cash: false })
   const status = ref('')
   const loading = ref(false)
   const lastLoadedAt = ref<number>(0)
   let invalidated = false
 
-  // ⚡ SWR Instant Hydration from Cache (0ms First Contentful Paint)
+  // ⚡ SWR instant hydration: show the cached catalog at once, then always revalidate.
+  // The cache is a paint shortcut only, so lastLoadedAt stays 0 and load() still fetches.
+  const CACHE_MAX_AGE = 10 * 60_000
   try {
     const cached = sessionStorage.getItem(CATALOG_CACHE_KEY)
     if (cached) {
       const data = JSON.parse(cached)
-      if (Array.isArray(data.products) && data.products.length) {
+      if (Array.isArray(data.products) && data.products.length && Date.now() - (data.cachedAt ?? 0) < CACHE_MAX_AGE) {
         products.value = data.products
         categories.value = data.categories || []
         productTypes.value = data.productTypes || []
@@ -37,6 +44,7 @@ export const useCatalogStore = defineStore('catalog', () => {
         shippingSettings.value = data.shippingSettings || shippingSettings.value
         storefrontSettings.value = data.storefrontSettings || storefrontSettings.value
         whatsappSettings.value = data.whatsappSettings || whatsappSettings.value
+        paymentMethods.value = data.paymentMethods || paymentMethods.value
       }
     }
   } catch {}
@@ -112,12 +120,18 @@ export const useCatalogStore = defineStore('catalog', () => {
       productTypes.value = data.productTypes || []
       collections.value = data.collections || []
       shipping.value = data.shipping || 8500
+      // Store settings come from the same response; without these the first visit in a
+      // tab showed the hard-coded defaults (4000 EGP banner, 800 EGP threshold, demo WhatsApp number).
+      shippingSettings.value = data.shippingSettings || shippingSettings.value
+      storefrontSettings.value = data.storefrontSettings || storefrontSettings.value
+      whatsappSettings.value = data.whatsappSettings || whatsappSettings.value
+      paymentMethods.value = data.paymentMethods || paymentMethods.value
       lastLoadedAt.value = Date.now()
       invalidated = false
 
       // ⚡ Cache catalog for instant 0ms loads
       try {
-        sessionStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(data))
+        sessionStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({ ...data, cachedAt: Date.now() }))
       } catch {}
     } catch {
       if (!products.value.length) {
@@ -171,6 +185,7 @@ export const useCatalogStore = defineStore('catalog', () => {
     shippingSettings,
     storefrontSettings,
     whatsappSettings,
+    paymentMethods,
     status,
     loading,
     rootCategories,

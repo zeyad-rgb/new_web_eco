@@ -4,9 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="EcoMars - Studio Active: ملابس رياضية للتمرين والحركة اليومية">
-  <meta name="theme-color" content="#fafaf8">
+  <meta name="theme-color" content="#f4f1ea">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
+  <!-- PERF-02: the home hero is the page's largest image, but the browser only
+       found it after the JS rendered (2.4 s of load delay on slow 4G). Preloading
+       starts it immediately; srcset means phones fetch the 30 kB version. -->
+  <link rel="preload" as="image" href="/reference/hero.webp"
+        imagesrcset="/reference/hero@640.webp 640w, /reference/hero.webp 1600w" imagesizes="100vw"
+        fetchpriority="high">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">

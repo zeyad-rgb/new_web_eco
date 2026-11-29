@@ -85,6 +85,10 @@ final class ShopController
                 'shippingSettings' => $shippingSetting,
                 'storefrontSettings' => $storefrontSetting,
                 'whatsappSettings' => $whatsappSetting,
+                // The storefront must only offer methods the order endpoint accepts (EC-01).
+                'paymentMethods' => \App\Services\CheckoutPricing::setting('payment_methods', [
+                    'cash_on_delivery' => true, 'card' => false, 'instapay' => false, 'vodafone_cash' => false,
+                ]),
             ];
             $rawJson = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
             $etag = '"' . md5($rawJson) . '"';
@@ -108,7 +112,10 @@ final class ShopController
 
         return response($rawJson, 200, [
             'Content-Type' => 'application/json',
-            'Cache-Control' => 'public, max-age=30, stale-while-revalidate=60',
+            // Browsers must revalidate (cheap: the ETag answers 304), so a staff edit is
+            // visible on the storefront immediately instead of up to 30s later.
+            // The server-side cache above still absorbs the database work.
+            'Cache-Control' => 'public, max-age=0, must-revalidate',
             'ETag' => $etag,
         ]);
     }

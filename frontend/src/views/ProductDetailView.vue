@@ -2,13 +2,13 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCatalogStore } from '../stores/catalog'
+import { useFreeShippingText } from '../utils/shipping'
 import { useCartStore } from '../stores/cart'
 import { useFavoritesStore } from '../stores/favorites'
 import { useUIStore } from '../stores/ui'
 import { useLocaleStore } from '../stores/locale'
 import ProductGallery from '../ProductGallery.vue'
 import SizeGuideModal from '../components/product/SizeGuideModal.vue'
-import ProductReviews from '../components/product/ProductReviews.vue'
 import ProductCard from '../components/product/ProductCard.vue'
 import { formatMoney } from '../utils/money'
 import { getColorHex } from '../utils/colors'
@@ -18,6 +18,14 @@ import type { Product } from '../types'
 const route = useRoute()
 const router = useRouter()
 const catalog = useCatalogStore()
+const freeShippingText = useFreeShippingText()
+// Delivery estimate comes from the store settings, so an admin change reaches
+// the product page instead of contradicting it (PDP-04).
+const deliveryEstimate = computed(() => {
+  const days = String(catalog.shippingSettings?.estimated_days || '').trim()
+  if (!days) return locale.locale === 'en' ? 'Delivery across Egypt.' : 'التوصيل لكافة المحافظات.'
+  return locale.locale === 'en' ? `Delivery within ${days} across Egypt.` : `التوصيل خلال ${days} لكافة المحافظات.`
+})
 const cart = useCartStore()
 const favorites = useFavoritesStore()
 const ui = useUIStore()
@@ -53,6 +61,31 @@ function syncColor() {
 
 onMounted(syncColor)
 watch(product, syncColor)
+
+// Per-product title and description: the router only sets a generic title (FE-04),
+// which made every product share one entry in search results and link previews.
+function setMeta(title: string, description: string) {
+  document.title = title
+  let tag = document.querySelector('meta[name="description"]')
+  if (!tag) {
+    tag = document.createElement('meta')
+    tag.setAttribute('name', 'description')
+    document.head.appendChild(tag)
+  }
+  tag.setAttribute('content', description)
+}
+watch([product, () => locale.locale], () => {
+  if (!product.value) return
+  const name = locale.getProductName(product.value)
+  const description = (product.value.description || '').trim().slice(0, 155)
+  setMeta(`${name} · Studio Active`, description || name)
+}, { immediate: true })
+
+// The catalog has loaded and this id is not in it: show a real not-found state
+// instead of a skeleton that never resolves.
+const productMissing = computed(() =>
+  !product.value && !catalog.loading && catalog.products.length > 0
+)
 
 const colors = computed(() => [
   ...new Set(product.value?.variants.map((variant) => variant.color)),
@@ -173,7 +206,7 @@ const relatedProducts = computed(() => {
       <div class="product-options">
         <div class="product-header-row">
           <div>
-            <p v-if="product.label" class="label">{{ product.label }}</p>
+            <p v-if="breadcrumb.length" class="label">{{ locale.getCategoryName(breadcrumb[breadcrumb.length - 1]) }}</p>
             <h1 id="page-title" class="product-title">{{ locale.getProductName(product) }}</h1>
           </div>
           <button
@@ -286,7 +319,7 @@ const relatedProducts = computed(() => {
             </button>
             <div v-show="openAccordion === 'specs'" class="accordion-content">
               <ul>
-                <li><strong>{{ locale.locale === 'en' ? 'Fit:' : 'القصّة:' }}</strong> {{ product.fit || 'Regular Fit' }}</li>
+                <li><strong>{{ locale.locale === 'en' ? 'Fit:' : 'القصّة:' }}</strong> {{ locale.getFitName(product.fit || 'Regular') }}</li>
                 <li><strong>{{ locale.locale === 'en' ? 'Material:' : 'الخامة:' }}</strong> {{ locale.locale === 'en' ? 'Premium activewear cotton blend with breathable fibers' : 'قطن ممتاز مع ألياف مرنة عالية التهوية' }}</li>
                 <li><strong>{{ locale.locale === 'en' ? 'Purpose:' : 'الاستخدام:' }}</strong> {{ locale.locale === 'en' ? 'Ideal for gym training, running, and all-day movement' : 'مثالي لتمارين الجيم، الجري، والأنشطة اليومية' }}</li>
               </ul>
@@ -305,7 +338,8 @@ const relatedProducts = computed(() => {
               <span class="acc-icon">{{ openAccordion === 'shipping' ? '−' : '+' }}</span>
             </button>
             <div v-show="openAccordion === 'shipping'" class="accordion-content">
-              <p>• {{ locale.locale === 'en' ? 'Fast delivery within 2-4 business days across Egypt.' : 'التوصيل السريع خلال ٢ إلى ٤ أيام عمل لكافة المحافظات.' }}</p>
+              <p v-if="freeShippingText">• {{ freeShippingText }}</p>
+              <p>• {{ deliveryEstimate }}</p>
               <p>• {{ locale.locale === 'en' ? 'Inspect and try your item with Cash on Delivery option.' : 'إمكانية معاينة واستلام مع خيار الدفع نقداً عند الباب.' }}</p>
               <p>• {{ locale.locale === 'en' ? 'Hassle-free 14-day exchange and return policy.' : 'إرجاع واستبدال مجاني وسهل خلال ١٤ يوماً من تاريخ الاستلام.' }}</p>
             </div>
@@ -332,6 +366,13 @@ const relatedProducts = computed(() => {
       </div>
     </div>
 
+    <!-- Unknown product id -->
+    <div v-else-if="productMissing" class="drawer-body product-missing" data-test="product-missing">
+      <h1>{{ locale.locale === 'en' ? 'Product not found' : 'المنتج غير موجود' }}</h1>
+      <p>{{ locale.locale === 'en' ? 'This product may have been removed or the link is incorrect.' : 'ربما تم حذف هذا المنتج أو أن الرابط غير صحيح.' }}</p>
+      <router-link class="primary" to="/shop">{{ locale.locale === 'en' ? 'Browse the shop' : 'تصفح المتجر' }}</router-link>
+    </div>
+
     <!-- Product Detail Skeleton (Cold Start without Cache) -->
     <div v-else class="drawer-body product-detail skeleton-pdp">
       <div class="skeleton-gallery-box"></div>
@@ -352,7 +393,6 @@ const relatedProducts = computed(() => {
     </div>
 
     <!-- Customer Reviews & Fit Breakdown (Adidas Style) -->
-    <ProductReviews />
 
     <!-- Related Products -->
     <section v-if="relatedProducts.length" class="related-section">
@@ -390,7 +430,13 @@ const relatedProducts = computed(() => {
   </section>
 </template>
 
+<!-- Page-level layout and type live in one stylesheet (unscoped so it can
+     reach the shared .product-detail / .product-options rules in store.css). -->
+<style src="../styles/storefront-pdp.css"></style>
+
 <style scoped>
+.product-missing { display: grid; gap: 1rem; justify-items: center; text-align: center; padding: 4rem 1rem; }
+.product-missing .primary { display: inline-block; padding: 0.75rem 1.5rem; }
 .pdp-page {
   padding-bottom: 5rem;
 }
