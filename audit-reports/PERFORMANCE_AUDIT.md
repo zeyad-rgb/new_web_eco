@@ -55,3 +55,10 @@ The 176 kB main JS bundle would be sent as 176 kB instead of 65 kB gzipped, and 
 | Severity | Informational | Confidence | Untested | Priority | P2 |
 |---|---|---|---|---|---|
 Run `tools/audit/k6-smoke.js` (and, with approval, `perf/catalog.js`) against the compose stack (php-fpm + nginx + Redis) on localhost, not against `php -S`. That needs Docker Desktop running.
+
+## Resolution (2026-11-29)
+| ID | Change | Measured (mobile, Slow 4G, 4x CPU, production build) |
+|---|---|---|
+| PERF-02 | Hero preloaded from `index.html` with `imagesrcset`; the home view ships in the main bundle instead of a lazy chunk. | Home LCP **6.34 s → 4.35 s**. Load delay 2.37 s → 0.20 s, image download 3.38 s → 0.60 s. The remaining ~3 s is JavaScript execution before first paint; further gains need pre-rendering or SSR. |
+| PERF-04 | nginx gzip for CSS, JS, JSON, SVG; year-long immutable cache on hashed `/assets/`. | Main bundle 192 kB → ~70 kB on the wire. Not measured in the container (Docker not running); the preview server used for the LCP numbers does not compress, so production should be faster still. |
+| PERF-05 | `/api/v1/products` no longer inherits the global 120/min API throttle; it uses its own 1,200/min limiter. Order tracking keeps 10/min. | run.php checks both `X-RateLimit-Limit` values |

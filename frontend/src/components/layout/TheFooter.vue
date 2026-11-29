@@ -8,7 +8,7 @@ const en = computed(() => locale.locale === 'en')
 
 <template>
 <footer class="cap-footer" :dir="en ? 'ltr' : 'rtl'">
- <router-link to="/" class="footer-brand" aria-label="Studio Active home">STUDIO ACTIVE</router-link>
+ <router-link to="/" class="footer-brand">STUDIO ACTIVE</router-link>
  <nav :aria-label="en ? 'Footer navigation' : 'روابط الموقع'">
   <router-link to="/shop">{{ en ? 'SHOP' : 'المتجر' }}</router-link>
   <router-link to="/faq">{{ en ? 'CONTACT & HELP' : 'تواصل ومساعدة' }}</router-link>

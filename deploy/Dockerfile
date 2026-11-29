@@ -16,5 +16,7 @@ RUN composer install --no-dev --prefer-dist --no-interaction --optimize-autoload
 USER www-data
 FROM nginx:alpine AS web
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+# Not in conf.d: nginx loads every *.conf there at http level.
+COPY deploy/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=frontend /build/frontend/dist /var/www/frontend
 COPY backend/public /var/www/backend/public

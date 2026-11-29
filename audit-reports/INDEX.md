@@ -10,8 +10,8 @@
 |---|---|---|---|---|---|
 | SEC-01 | ~~High~~ **Fixed** | Verified | Demoted staff keep admin access to customer PII | done | [Security](SECURITY_AUDIT.md) |
 | SEC-02 | Medium | Verified | `mfa_required` not enforced | P1 | [Security](SECURITY_AUDIT.md) |
-| SEC-03 | Medium | Verified | Missing CSP/nosniff/frame headers; nginx inheritance | P1 | [Security](SECURITY_AUDIT.md) |
-| SEC-05 | Medium | Verified | Plaintext PII in `whatsapp_queue` | P1 | [Security](SECURITY_AUDIT.md) |
+| SEC-03 | ~~Medium~~ **Fixed** | Verified | Missing CSP/nosniff/frame headers; nginx inheritance | P1 | [Security](SECURITY_AUDIT.md) |
+| SEC-05 | ~~Medium~~ **Fixed** | Verified | Plaintext PII in `whatsapp_queue` | P1 | [Security](SECURITY_AUDIT.md) |
 | EC-01 | ~~Medium~~ **Fixed** | Verified | Card/InstaPay shown, COD always submitted | P1 | [E-commerce](ECOMMERCE_AUDIT.md) |
 | EC-02 | ~~Medium~~ **Fixed** | Verified | Staff stock edits bypass inventory ledger | P1 | [E-commerce](ECOMMERCE_AUDIT.md) |
 | EC-03 | ~~Medium~~ **Fixed** | Verified | Price/stock edits not audit-logged | P1 | [E-commerce](ECOMMERCE_AUDIT.md) |
@@ -19,7 +19,7 @@
 | BE-01 | Medium | Verified | Authorization scattered across route closures | P1 | [Backend](BACKEND_AUDIT.md) |
 | ARCH-01 | Medium | Verified | Staff API as ~25 closures in one file | P1 | [Architecture](ARCHITECTURE_AUDIT.md) |
 | ARCH-02 | Medium | Verified | No domain model for returns/refunds/adjustments | P2 | [Architecture](ARCHITECTURE_AUDIT.md) |
-| FE-01 | Medium | Verified | Contrast + accessible-name violations on every page | P2 | [Frontend](FRONTEND_AUDIT.md) |
+| FE-01 | ~~Medium~~ **Fixed** | Verified | Contrast + accessible-name violations on every page | P2 | [Frontend](FRONTEND_AUDIT.md) |
 | OPS-02 | Medium | Verified | No backups / restore procedure | P1 | [DevOps](DEVOPS_AUDIT.md) |
 | OPS-03 | Medium | Verified | No error tracking / alerting | P1 | [DevOps](DEVOPS_AUDIT.md) |
 | ADM-01 | ~~High~~ **Fixed** | Verified | Settings page showed defaults and could overwrite real settings | done | [Admin](ADMIN_AND_CATALOG_AUDIT.md) |
@@ -36,15 +36,15 @@
 | CUST-05 | Medium | Verified | No password reset (absorbs EC-06) | P1 | [Customer](CUSTOMER_ACCOUNT_AUDIT.md) |
 | CUST-09 | ~~Medium~~ **Fixed** | Verified | First visit showed hard-coded store settings (4000 banner, 800, demo WhatsApp) | done | [Customer](CUSTOMER_ACCOUNT_AUDIT.md) |
 | CUST-10 | ~~Low~~ **Fixed** | Verified | Shipping policy / product / cart still hard-code 1,000 EGP | P2 | [Customer](CUSTOMER_ACCOUNT_AUDIT.md) |
-| PERF-02 | Medium | Verified (lab) | Mobile LCP 6.3 s on home, 3.6–3.9 s shop/product | P1 | [Performance](PERFORMANCE_AUDIT.md) |
-| PERF-04 | Medium | Verified | nginx serves JS/CSS/JSON uncompressed | P1 | [Performance](PERFORMANCE_AUDIT.md) |
-| SEC-04 | Low | Verified | Staff email enumeration via login message | P2 | [Security](SECURITY_AUDIT.md) |
+| PERF-02 | ~~Medium~~ **Fixed** | Verified (lab) | Mobile LCP 6.3 s on home, 3.6–3.9 s shop/product | P1 | [Performance](PERFORMANCE_AUDIT.md) |
+| PERF-04 | ~~Medium~~ **Fixed** | Verified | nginx serves JS/CSS/JSON uncompressed | P1 | [Performance](PERFORMANCE_AUDIT.md) |
+| SEC-04 | ~~Low~~ **Fixed** | Verified | Staff email enumeration via login message | P2 | [Security](SECURITY_AUDIT.md) |
 | SEC-06 | Low | Verified | `env()` outside config | P3 | [Security](SECURITY_AUDIT.md) |
 | EC-05 | Low | Untested | Last-item race not tested on PostgreSQL | P2 | [E-commerce](ECOMMERCE_AUDIT.md) |
 | CUST-03 | ~~Low~~ **Fixed** | Verified | Points and tier are hard-coded placeholders | P2 | [Customer](CUSTOMER_ACCOUNT_AUDIT.md) |
 | CUST-04 | ~~Low~~ **Fixed** | Verified | Birthday voucher / early access advertised, not implemented | P2 | [Customer](CUSTOMER_ACCOUNT_AUDIT.md) |
 | CUST-06 | ~~Low~~ **Fixed** | Verified | No "my orders" list or profile editing | P2 | [Customer](CUSTOMER_ACCOUNT_AUDIT.md) |
-| PERF-05 | Low | Verified | Catalog API capped by global 120/min API throttle | P2 | [Performance](PERFORMANCE_AUDIT.md) |
+| PERF-05 | ~~Low~~ **Fixed** | Verified | Catalog API capped by global 120/min API throttle | P2 | [Performance](PERFORMANCE_AUDIT.md) |
 | DB-01 | Low | Verified | No FK / unique on variants | P2 | [Database](DATABASE_AUDIT.md) |
 | DB-02 | Low | Verified | Stock ≥ 0 not enforced on PostgreSQL | P2 | [Database](DATABASE_AUDIT.md) |
 | BE-02 | Low | Verified | Dead code + stray empty files | P3 | [Backend](BACKEND_AUDIT.md) |

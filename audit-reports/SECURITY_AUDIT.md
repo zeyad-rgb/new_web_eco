@@ -85,3 +85,10 @@ The `/api/v1/orders/track` endpoint returns status and a masked name for anyone 
 - DAST (OWASP ZAP baseline) against a local container: needs Docker Desktop running. Command once available: `docker run --rm -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8080` (passive baseline only).
 - Rate limits under real Redis: verified only by `backend/tests/verify_rate_limits.php`, which was not run in this audit.
 - Session fixation and cookie flags in production (`SESSION_SECURE_COOKIE`, `SESSION_ENCRYPT`) are set in `.env.production.example` but not verified on a deployed host.
+
+## Resolution (2026-11-29)
+| ID | Fix | Evidence |
+|---|---|---|
+| SEC-03 | `App\Http\Middleware\SecurityHeaders` adds nosniff, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy and a deny-all CSP to every Laravel response (all JSON or images). nginx includes `deploy/security-headers.conf` in each location that sets its own `add_header` (the inheritance bug), with an SPA CSP. HSTS is left for whichever layer terminates TLS. | run.php: headers on `/api`, `/staff`, `/customer`, `/up`. `csp.spec.ts` serves the production build with the exact nginx CSP and finds no violations on six pages. **Not verified in the nginx container** (Docker daemon not running). |
+| SEC-04 | All failed logins (staff path, customer fallback, staff-only endpoint) return one status and body; the login page shows its own localized text and a separate message for rate limiting. | run.php "failed logins share one body" |
+| SEC-05 | `App\Services\WhatsAppQueue` encrypts phone, name, message and send URL on write and decrypts for the admin view; migration `2026_11_29_000012` widens the columns and encrypts existing rows (idempotent, reversible). | run.php: each column checked at rest, admin view checked decrypted |

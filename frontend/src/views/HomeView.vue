@@ -121,7 +121,7 @@ function categoryLink(slug: string) {
         <p class="hero-kicker">{{ isEnglish ? 'STUDIO ACTIVE · DROP 01' : 'استوديو أكتيف · دروب ٠١' }}</p>
         <h1 v-if="isEnglish">WEAR<br />IT <span>EVERYWHERE</span></h1>
         <h1 v-else>البسه<br /><span>في كل مكان</span></h1>
-        <router-link to="/shop" class="hero-cta" aria-label="Shop all products">{{ isEnglish ? 'SHOP NOW' : 'تسوق الآن' }} <span aria-hidden="true">→</span></router-link>
+        <router-link to="/shop" class="hero-cta">{{ isEnglish ? 'SHOP NOW' : 'تسوق الآن' }} <span aria-hidden="true">→</span></router-link>
       </div>
       <div class="hero-foot">
         <strong>{{ isEnglish ? 'EVERYDAY ESSENTIALS' : 'أساسيات يومية' }}</strong>

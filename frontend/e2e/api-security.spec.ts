@@ -75,11 +75,9 @@ test.describe('order integrity', () => {
   })
 })
 
-// Known open finding SEC-03 (audit-reports/SECURITY_AUDIT.md): marked test.fail so the
-// suite stays green while the issue is open. When headers are fixed this test will
-// "unexpectedly pass" — then remove the test.fail line.
+// SEC-03: every Laravel response carries the security headers (nginx adds the
+// SPA's own CSP and HSTS in production; see deploy/security-headers.conf).
 test('security headers on the API (SEC-03)', async ({ request }, testInfo) => {
-  test.fail(true, 'SEC-03: Laravel sends no security headers; nginx only covers some locations and has no CSP')
   const res = await request.get('http://127.0.0.1:8018/api/v1/products', { headers: json })
   const h = res.headers()
   const expected = ['x-content-type-options', 'x-frame-options', 'referrer-policy', 'content-security-policy', 'strict-transport-security']

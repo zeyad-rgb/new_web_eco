@@ -206,7 +206,7 @@ class WhatsAppService
 
         // ── Record pending notification for admin dashboard ──────────────
         try {
-            DB::table('whatsapp_queue')->insert([
+            WhatsAppQueue::insert([
                 'order_id'       => $orderId,
                 'customer_phone' => $formattedPhone,
                 'customer_name'  => $customerName,

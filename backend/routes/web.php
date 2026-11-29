@@ -57,7 +57,7 @@ Route::prefix('staff')->group(function (): void {
         $user = DB::table('catalog_staff')->where('email', $email)->where('active', true)->first();
         $fallback = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
         $valid = strlen($data['password']) <= 72 && password_verify($data['password'], $user?->password_hash ?? $fallback);
-        abort_unless($valid && $user, 422, 'بيانات الدخول غير صحيحة.');
+        abort_unless($valid && $user, 422, App\Http\Controllers\CustomerAuthController::LOGIN_FAILED);
 
         $request->session()->regenerate();
         $request->session()->forget('customer_id');
@@ -71,7 +71,7 @@ Route::prefix('staff')->group(function (): void {
         if (!$user) return app(App\Http\Controllers\CustomerAuthController::class)->login($request);
         $fallback = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
         $valid = strlen($data['password']) <= 72 && password_verify($data['password'], $user?->password_hash ?? $fallback);
-        abort_unless($valid && $user, 422, 'بيانات الدخول غير صحيحة.');
+        abort_unless($valid && $user, 422, App\Http\Controllers\CustomerAuthController::LOGIN_FAILED);
 
         $request->session()->regenerate();
         $request->session()->put('catalog_staff', ['email' => $user->email, 'role' => $user->role, 'verified_password' => true, 'version' => hash('sha256', $user->password_hash)]);
@@ -135,7 +135,7 @@ Route::prefix('staff')->group(function (): void {
             ];
         });
 
-        $whatsappQueue = $currentStaff?->role === 'admin' ? DB::table('whatsapp_queue')->orderByDesc('id')->limit(30)->get() : collect();
+        $whatsappQueue = $currentStaff?->role === 'admin' ? \App\Services\WhatsAppQueue::latest(30) : collect();
         $settings = collect(); // Settings are loaded exclusively through the admin-only endpoint.
 
         return response()->json([
@@ -341,7 +341,7 @@ Route::prefix('staff')->group(function (): void {
     Route::get('/whatsapp-queue', static function (Request $request) use ($authorizeAdmin) {
         $authorizeAdmin($request);
         return response()->json(
-            DB::table('whatsapp_queue')->orderByDesc('id')->limit(50)->get()
+            \App\Services\WhatsAppQueue::latest(50)
         )->header('Cache-Control', 'no-store');
     });
 
@@ -389,7 +389,7 @@ Route::prefix('staff')->group(function (): void {
         $sendLink = \App\Services\WhatsAppService::getAdminSendLink($phone, $message);
 
         // Add to queue
-        DB::table('whatsapp_queue')->insert([
+        \App\Services\WhatsAppQueue::insert([
             'order_id'       => $data['order_id'],
             'customer_phone' => \App\Services\WhatsAppService::formatPhoneNumber($phone),
             'customer_name'  => $name,

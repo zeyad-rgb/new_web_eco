@@ -157,4 +157,31 @@ $meta=json_decode($productAudit->metadata,true);
 check(($meta['price']['old']??null)===45000 && ($meta['price']['new']??null)===45500,'audit records the price change');
 check(($meta['stock_delta']??null)===5,'audit records the net stock change');
 check(DB::table('audit_events')->count()>$auditBefore,'audit log grew');
+// SEC-04: a wrong password must look identical for staff, customers and unknown emails.
+req('POST','/staff/logout');
+$probe=fn($email)=>req('POST','/staff/dispatch-login',['email'=>$email,'password'=>'Definitely-wrong-1']);
+$staffMiss=$probe('manager@example.com');$customerMiss=$probe('customer-a@example.test');$nobody=$probe('nobody-at-all@example.test');
+check($staffMiss->getStatusCode()===422 && $customerMiss->getStatusCode()===422 && $nobody->getStatusCode()===422,'failed logins share one status');
+check($staffMiss->getContent()===$nobody->getContent() && $customerMiss->getContent()===$nobody->getContent(),'failed logins share one body (no staff enumeration)');
+$direct=req('POST','/staff/login',['email'=>'manager@example.com','password'=>'Definitely-wrong-1']);
+check($direct->getContent()===$nobody->getContent(),'staff-only login gives the same message');
+// SEC-05: WhatsApp queue rows hold customer phone/name; they must be encrypted at rest.
+check(req('POST','/staff/dispatch-login',['email'=>'zeyadmahmoud159@gmail.com','password'=>'Correct-password-123!'])->getStatusCode()===200,'admin signs in for queue check');
+check(req('POST','/staff/whatsapp-notify-status',['order_id'=>$ownOrderId,'status'=>'shipped'])->getStatusCode()===200,'status notification queued');
+$rawQueue=DB::table('whatsapp_queue')->orderByDesc('id')->first();
+foreach(['customer_phone','customer_name','message','admin_send_url'] as $column){
+  check(!str_contains((string)$rawQueue->$column,'1011111111') && !str_contains((string)$rawQueue->$column,'Customer A'),"whatsapp_queue.$column is not stored in plain text");
+}
+$shownQueue=json_decode(req('GET','/staff/whatsapp-queue')->getContent(),true)[0];
+check(str_contains($shownQueue['customer_phone'],'1011111111') && $shownQueue['customer_name']==='Customer A' && str_contains($shownQueue['admin_send_url'],'wa.me'),'admin queue view decrypts for staff');
+// PERF-05: the catalog uses its own limiter, not the stricter global API one.
+check(req('GET','/api/v1/products')->headers->get('X-RateLimit-Limit')===(string)(int)env('RATE_LIMIT_CATALOG',1200),'catalog rate limit is the catalog limiter');
+check(req('POST','/api/v1/orders/track',['order_id'=>$ownOrderId])->headers->get('X-RateLimit-Limit')==='10','order tracking keeps its strict limit');
+// SEC-03: security headers on API, staff and media responses.
+foreach (['/api/v1/products','/staff/session','/customer/session','/up'] as $path) {
+  $h=req('GET',$path)->headers;
+  check($h->get('X-Content-Type-Options')==='nosniff' && $h->get('X-Frame-Options')==='DENY'
+    && str_contains((string)$h->get('Content-Security-Policy'),"frame-ancestors 'none'")
+    && $h->get('Referrer-Policy')==='strict-origin-when-cross-origin','security headers on '.$path);
+}
 echo "Completed ".$checks." isolated checks.".PHP_EOL;

@@ -1,11 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+// The landing page ships in the main bundle: lazy-loading it added a second
+// round trip before the hero could paint (PERF-02). Other routes stay split.
+import HomeView from '../views/HomeView.vue'
 
 const routes = [
   {
     path: '/',
     name: 'home',
-    component: () => import('../views/HomeView.vue'),
+    component: HomeView,
     meta: { title: 'EcoMars | الرئيسية' },
   },
   {

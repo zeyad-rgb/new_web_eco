@@ -56,7 +56,14 @@ async function handleLogin() {
       body: JSON.stringify({ email: email.value, password: password.value }),
     })
     const staffResult = await staffResponse.json()
-    if (!staffResponse.ok) throw new Error(staffResult.message || (locale.locale === 'en' ? 'Invalid email or password.' : 'بيانات الدخول غير صحيحة.'))
+    if (!staffResponse.ok) {
+      // The server returns one message for every failed login (SEC-04); show it in
+      // the visitor's language. Rate limiting gets its own, actionable message.
+      if (staffResponse.status === 429) {
+        throw new Error(locale.locale === 'en' ? 'Too many attempts. Wait a minute and try again.' : 'محاولات كتير. استنى دقيقة وجرّب تاني.')
+      }
+      throw new Error(locale.locale === 'en' ? 'Invalid email or password.' : 'الإيميل أو كلمة المرور غير صحيحة.')
+    }
 
     // 4. Staff login → save server CSRF token in auth store & open admin
     if (staffResult.type === 'staff') {
@@ -409,7 +416,7 @@ function handleForgot() {
   align-items: center;
   gap: 1rem;
   margin: 0.5rem 0;
-  color: #999;
+  color: #6b6b6b;
   font-size: 0.8rem;
 }
 

@@ -379,7 +379,7 @@ async function handleRegister() {
   align-items: center;
   gap: 1rem;
   margin: 1.25rem 0 0.5rem;
-  color: #999;
+  color: #6b6b6b;
   font-size: 0.8rem;
 }
 

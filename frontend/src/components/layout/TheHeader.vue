@@ -126,7 +126,7 @@ function closeMenu(event: KeyboardEvent) { if (event.key === 'Escape') { open.va
 </div>
 <header class="cap-header" dir="ltr" @keydown="closeMenu">
  <button class="cap-menu-button" aria-label="Open menu" :aria-expanded="open" aria-controls="cap-navigation" @click="open = !open"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2 5h20M2 12h20M2 19h20" /></svg></button>
- <router-link to="/" class="cap-logo" aria-label="Studio Active home"><span class="logo-mark">SA</span><span class="logo-type">STUDIO<br /><b>ACTIVE</b></span></router-link>
+ <router-link to="/" class="cap-logo"><span class="logo-mark">SA</span><span class="logo-type">STUDIO<br /><b>ACTIVE</b></span></router-link>
  <nav class="category-nav" :aria-label="en ? 'Shop categories' : 'تصنيفات المتجر'" @mouseleave="scheduleCloseMegaMenu">
   <router-link to="/" class="category-link">{{ en ? 'HOME' : 'الرئيسية' }}</router-link>
   <router-link
